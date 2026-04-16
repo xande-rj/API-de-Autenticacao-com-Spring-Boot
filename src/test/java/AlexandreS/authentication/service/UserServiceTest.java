@@ -155,169 +155,177 @@ class UserServiceTest {
     class GetAllUsers {
 
         @Test
-        @DisplayName("deve retornar lista de usuários com sucesso")
-        void shouldReturnAllUsers() {
-            Pageable pageable = PageRequest.of(1,6);
-            Page<UserEntity> fakePage = new PageImpl<>(List.of(userEntity), pageable, 1);
+        @DisplayName("deve retornar lista de usuários com sucesso Role User")
+        void shouldReturnAllUsersUser() {
+            Pageable pageable = PageRequest.of(0, 1);
+            Page<UserEntity> fakePage = new PageImpl<>(List.of(userEntity), pageable,1L);
 
             when(authentication.getName()).thenReturn("1");
             when(repository.existsById(1L)).thenReturn(true);
-            when(repository.findAll().isEmpty()).thenReturn(false);
+            when(repository.findById(1L)).thenReturn(Optional.of(userEntity));
             when(repository.findAll(pageable)).thenReturn(fakePage);
 
+            Page<UsersResponseDTO> result = userService.getAllUsers(authentication, pageable);
+            assertThat(result.getTotalElements()).isEqualTo(1L);
+            assertThat(result.getContent().getFirst().email()).isEqualTo(null);
 
 
-            Page<UsersResponseDTO> result = userService.getAllUsers(authentication,pageable);
-
-            assertThat(result.getContent()).hasSize(1);
-            assertThat(result.getTotalElements()).isEqualTo(1);
             assertThat(result.getTotalPages()).isEqualTo(1);
+            assertThat(result.getNumber()).isEqualTo(0);
+        }
+        @Test
+        @DisplayName("deve retornar lista de usuários com sucesso Role Admin")
+        void shouldReturnAllUsersAdmin() {
+            UserEntity userAdmin = new UserEntity();
+            userAdmin.setId(2L);
+            userAdmin.setRole(Roles.ADMIN);
+
+            Pageable pageable = PageRequest.of(0, 1);
+            Page<UserEntity> fakePage = new PageImpl<>(List.of(userEntity), pageable,1L);
+
+            when(authentication.getName()).thenReturn("2");
+            when(repository.existsById(2L)).thenReturn(true);
+            when(repository.findById(2L)).thenReturn(Optional.of(userAdmin));
+            when(repository.findAll(pageable)).thenReturn(fakePage);
+
+            Page<UsersResponseDTO> result = userService.getAllUsers(authentication, pageable);
+
+            assertThat(result.getTotalElements()).isEqualTo(1L);
+            assertThat(result.getTotalPages()).isEqualTo(1);
+            assertThat(result.getContent().getFirst().email()).isEqualTo(userEntity.getEmail());
             assertThat(result.getNumber()).isEqualTo(0);
         }
 
         @Test
         @DisplayName("deve lançar exceção quando autenticação não encontra usuário")
         void shouldThrowWhenAuthenticationFails() {
-            Pageable pageable = PageRequest.of(1,6);
+            Pageable pageable = PageRequest.of(1, 6);
             when(authentication.getName()).thenReturn("99");
-            // existsById(99L) retorna false por padrão — sem stub necessário
 
-            assertThatThrownBy(() -> userService.getAllUsers(authentication,pageable))
+            assertThatThrownBy(() -> userService.getAllUsers(authentication, pageable))
                     .isInstanceOf(ApplicationException.class)
                     .hasMessageContaining("User Authentication not work");
         }
 
-        @Test
-        @DisplayName("deve lançar exceção quando não há usuários cadastrados")
-        void shouldThrowWhenNoUsersFound() {
-            Pageable pageable = PageRequest.of(1,6);
-            when(authentication.getName()).thenReturn("1");
-            when(repository.existsById(1L)).thenReturn(true);
-            when(repository.findAll()).thenReturn(Collections.emptyList());
 
-            assertThatThrownBy(() -> userService.getAllUsers(authentication,pageable))
-                    .isInstanceOf(ApplicationException.class)
-                    .hasMessageContaining("Users not found");
-        }
-    }
+        // =========================================================
+        // getUser
+        // =========================================================
+        @Nested
+        @DisplayName("getUser")
+        class GetUser {
 
-    // =========================================================
-    // getUser
-    // =========================================================
-    @Nested
-    @DisplayName("getUser")
-    class GetUser {
+            @Test
+            @DisplayName("deve retornar usuário por ID com sucesso")
+            void shouldReturnUserById() {
 
-        @Test
-        @DisplayName("deve retornar usuário por ID com sucesso")
-        void shouldReturnUserById() {
-
-            when(repository.existsById(anyLong())).thenReturn(true);
+                when(repository.existsById(anyLong())).thenReturn(true);
 
 
-            when(repository.findById(1L)).thenReturn(Optional.of(userEntity));
+                when(repository.findById(1L)).thenReturn(Optional.of(userEntity));
 
-            UsersResponseDTO result = userService.getUser(1L, authentication);
+                UsersResponseDTO result = userService.getUser(1L, authentication);
 
-            assertThat(result.name()).isEqualTo("Alexandre");
-            assertThat(result.email()).isEqualTo("alexandre@email.com");
-            assertThat(result.role()).isEqualTo(Roles.USER);
-        }
+                assertThat(result.name()).isEqualTo("Alexandre");
+                assertThat(result.email()).isEqualTo("alexandre@email.com");
+                assertThat(result.role()).isEqualTo(Roles.USER);
+            }
 
-        @Test
-        @DisplayName("deve lançar exceção quando usuário e autenticação não encontrados")
-        void shouldThrowWhenUserAndAuthNotFound() {
-            when(authentication.getName()).thenReturn("99");
-            // existsById retorna false por padrão para qualquer id — sem stub necessário
+            @Test
+            @DisplayName("deve lançar exceção quando usuário e autenticação não encontrados")
+            void shouldThrowWhenUserAndAuthNotFound() {
+                when(authentication.getName()).thenReturn("99");
+                // existsById retorna false por padrão para qualquer id — sem stub necessário
 
-            assertThatThrownBy(() -> userService.getUser(99L, authentication))
-                    .isInstanceOf(ApplicationException.class)
-                    .hasMessageContaining("User not found or Authentication not work");
-        }
-    }
-
-    // =========================================================
-    // updateUser
-    // =========================================================
-    @Nested
-    @DisplayName("updateUser")
-    class UpdateUser {
-
-        @Test
-        @DisplayName("deve atualizar nome e email com sucesso")
-        void shouldUpdateNameAndEmail() {
-            UsersUpdateDTO dto = new UsersUpdateDTO("NovoNome", "novo@email.com", null,null);
-
-            // Stub existsById(1L) = true → curto-circuito no &&, exceção não é lançada
-            when(repository.existsById(1L)).thenReturn(true);
-            when(repository.findById(1L)).thenReturn(Optional.of(userEntity));
-            when(repository.save(any(UserEntity.class))).thenReturn(userEntity);
-
-            UsersResponseDTO result = userService.updateUser(1L, dto, authentication);
-
-            assertThat(result).isNotNull();
-            verify(repository).save(any(UserEntity.class));
+                assertThatThrownBy(() -> userService.getUser(99L, authentication))
+                        .isInstanceOf(ApplicationException.class)
+                        .hasMessageContaining("User not found or Authentication not work");
+            }
         }
 
-        @Test
-        @DisplayName("deve atualizar senha com sucesso")
-        void shouldUpdatePassword() {
-            UsersUpdateDTO dto = new UsersUpdateDTO(null, null, "novaSenha",null);
+        // =========================================================
+        // updateUser
+        // =========================================================
+        @Nested
+        @DisplayName("updateUser")
+        class UpdateUser {
 
-            // Stub existsById(1L) = true → curto-circuito no &&, exceção não é lançada
-            when(repository.existsById(1L)).thenReturn(true);
-            when(repository.findById(1L)).thenReturn(Optional.of(userEntity));
-            when(encoder.encode("novaSenha")).thenReturn("newEncodedPassword");
-            when(repository.save(any(UserEntity.class))).thenReturn(userEntity);
+            @Test
+            @DisplayName("deve atualizar nome e email com sucesso")
+            void shouldUpdateNameAndEmail() {
+                UsersUpdateDTO dto = new UsersUpdateDTO("NovoNome", "novo@email.com", null, null);
 
-            UsersResponseDTO result = userService.updateUser(1L, dto, authentication);
+                // Stub existsById(1L) = true → curto-circuito no &&, exceção não é lançada
+                when(repository.existsById(1L)).thenReturn(true);
+                when(repository.findById(1L)).thenReturn(Optional.of(userEntity));
+                when(repository.save(any(UserEntity.class))).thenReturn(userEntity);
 
-            assertThat(result).isNotNull();
-            verify(encoder).encode("novaSenha");
+                UsersResponseDTO result = userService.updateUser(1L, dto, authentication);
+
+                assertThat(result).isNotNull();
+                verify(repository).save(any(UserEntity.class));
+            }
+
+            @Test
+            @DisplayName("deve atualizar senha com sucesso")
+            void shouldUpdatePassword() {
+                UsersUpdateDTO dto = new UsersUpdateDTO(null, null, "novaSenha", null);
+
+                // Stub existsById(1L) = true → curto-circuito no &&, exceção não é lançada
+                when(repository.existsById(1L)).thenReturn(true);
+                when(repository.findById(1L)).thenReturn(Optional.of(userEntity));
+                when(encoder.encode("novaSenha")).thenReturn("newEncodedPassword");
+                when(repository.save(any(UserEntity.class))).thenReturn(userEntity);
+
+                UsersResponseDTO result = userService.updateUser(1L, dto, authentication);
+
+                assertThat(result).isNotNull();
+                verify(encoder).encode("novaSenha");
+            }
+
+            @Test
+            @DisplayName("deve lançar exceção quando usuário e autenticação não encontrados")
+            void shouldThrowWhenUserAndAuthNotFound() {
+                UsersUpdateDTO dto = new UsersUpdateDTO("Nome", null, null, null);
+
+                when(authentication.getName()).thenReturn("99");
+                // existsById retorna false por padrão — sem stub necessário
+
+                assertThatThrownBy(() -> userService.updateUser(99L, dto, authentication))
+                        .isInstanceOf(ApplicationException.class)
+                        .hasMessageContaining("User not found or Authentication not work");
+            }
         }
 
-        @Test
-        @DisplayName("deve lançar exceção quando usuário e autenticação não encontrados")
-        void shouldThrowWhenUserAndAuthNotFound() {
-            UsersUpdateDTO dto = new UsersUpdateDTO("Nome", null, null,null);
+        // =========================================================
+        // deleteUser
+        // =========================================================
+        @Nested
+        @DisplayName("deleteUser")
+        class DeleteUser {
 
-            when(authentication.getName()).thenReturn("99");
-            // existsById retorna false por padrão — sem stub necessário
+            @Test
+            @DisplayName("deve deletar usuário com sucesso")
+            void shouldDeleteUserSuccessfully() {
+                when(repository.existsById(1L)).thenReturn(true);
 
-            assertThatThrownBy(() -> userService.updateUser(99L, dto, authentication))
-                    .isInstanceOf(ApplicationException.class)
-                    .hasMessageContaining("User not found or Authentication not work");
-        }
-    }
+                userService.deleteUser(1L, authentication);
 
-    // =========================================================
-    // deleteUser
-    // =========================================================
-    @Nested
-    @DisplayName("deleteUser")
-    class DeleteUser {
+                verify(repository).deleteById(1L);
+            }
 
-        @Test
-        @DisplayName("deve deletar usuário com sucesso")
-        void shouldDeleteUserSuccessfully() {
-            when(repository.existsById(1L)).thenReturn(true);
+            @Test
+            @DisplayName("deve lançar exceção quando usuário e autenticação não encontrados")
+            void shouldThrowWhenUserAndAuthNotFound() {
+                when(authentication.getName()).thenReturn("999");
+                // existsById retorna false por padrão — sem stub necessário
 
-            userService.deleteUser(1L, authentication);
+                assertThatThrownBy(() -> userService.deleteUser(999L, authentication))
+                        .isInstanceOf(ApplicationException.class)
+                        .hasMessageContaining("User not found or Authentication not work");
 
-            verify(repository).deleteById(1L);
-        }
-
-        @Test
-        @DisplayName("deve lançar exceção quando usuário e autenticação não encontrados")
-        void shouldThrowWhenUserAndAuthNotFound() {
-            when(authentication.getName()).thenReturn("999");
-            // existsById retorna false por padrão — sem stub necessário
-
-            assertThatThrownBy(() -> userService.deleteUser(999L, authentication))
-                    .isInstanceOf(ApplicationException.class)
-                    .hasMessageContaining("User not found or Authentication not work");
-
-            verify(repository, never()).deleteById(anyLong());
+                verify(repository, never()).deleteById(anyLong());
+            }
         }
     }
 }

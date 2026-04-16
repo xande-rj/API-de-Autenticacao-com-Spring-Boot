@@ -80,17 +80,23 @@ public class UserService {
                     HttpStatus.BAD_REQUEST
             );
         }
-        if(repository.findAll().isEmpty()){
-            throw new ApplicationException(
-                    "Users not found",
-                    HttpStatus.BAD_REQUEST
-            );
+
+
+        if(repository.findById(id).get().getRole() == Roles.ADMIN){
+            return repository.findAll(page).map( users ->
+                    new UsersResponseDTO(
+                            users.getName(),
+                            users.getEmail(),
+                            users.getRole()
+                    ));
+
         }
-        return repository.findAll(page).map( user ->
+
+        return repository.findAll(page).map( users ->
                 new UsersResponseDTO(
-                        user.getName(),
-                        user.getEmail(),
-                        user.getRole()
+                        users.getName(),
+                        null,
+                        users.getRole()
                 ));
 
 
